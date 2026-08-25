@@ -46,3 +46,11 @@ models/*
 # OS-Specific Files
 Thumbs.db
 .DS_Store
+
+# Large Dataset Files
+data/raw/*
+!data/raw/.gitkeep
+data/raw/*.csv      # scoped to data/raw/ only
+data/raw/*.parquet
+*.zip
+*.tar.gz
