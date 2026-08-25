@@ -1,0 +1,48 @@
+# Environment & Secrets
+.env
+*.env
+
+# Python Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python Cache & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local Vectorstore (ChromaDB persistence)
+data/vectorstore/*
+!data/vectorstore/.gitkeep
+
+# Large Dataset Files
+data/raw/*
+!data/raw/.gitkeep
+*.csv
+*.parquet
+*.zip
+*.tar.gz
+
+# Local / Downloaded Model Weights
+models/*
+!models/.gitkeep
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.gguf
+*.onnx
+
+# Jupyter Notebook Checkpoints
+.ipynb_checkpoints/
+
+# IDE & Editor Settings
+.vscode/
+.idea/
+
+# OS-Specific Files
+Thumbs.db
+.DS_Store
