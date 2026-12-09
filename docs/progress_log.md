@@ -337,3 +337,43 @@
 
 **PDF:** `docs/explanations/08_fastapi_backend.pdf`  
 **Next module:** M9 — Streamlit Frontend (`frontend/app.py`)
+
+
+---
+
+## Module Report: M9 — Streamlit Frontend (`frontend/app.py` + `frontend/api_client.py`)
+**Date:** 2026-12-09  
+**Built:**
+- Installed and pinned `streamlit==1.68.0` and `plotly==7.2.0` in `requirements.txt`.
+- Implemented `frontend/__init__.py` and `frontend/api_client.py` (`MediAssistClient` wrapping `/health`, multipart `/assess`, `/chat/{session_id}`, and `/heatmaps/{filename}` with `300 s` default timeout, `load_sample_presets()` pairing held-out OASIS-2 test rows with OASIS-1 MRI slices, `parse_shap_drivers()`, and interactive Plotly charts `build_cdr_probabilities_figure` + `build_shap_drivers_figure`).
+- Implemented `frontend/app.py` as a single-page wide clinical dashboard featuring a persistent medical disclaimer banner, sidebar (`/health` + GPU + artifact readiness, configurable API URL & timeout, agent routing controls, OASIS demo presets), Tab 1 (cognitive inputs + MRI upload/preview + run button with `is_running` guard), Tab 2 (KPIs, multimodal concordance warnings, Plotly charts, side-by-side MRI & Grad-CAM PNG, retrieved RAG citations, downloadable Markdown report), and Tab 3 (session-scoped follow-up RAG chat).
+- Added 6 automated unit/UI tests in `tests/test_frontend.py` and generated `docs/explanations/09_streamlit_frontend.md` & `.pdf` (7 pages).
+
+**Why (key choices):**
+- `1B`: `streamlit==1.68.0` + `plotly==7.2.0` for interactive CDR probability and diverging TreeSHAP hover charts.
+- `2A`: Single-page sidebar + 3 tabs keeping `st.session_state` (`session_id`, assessment results, chat history) unified.
+- `3A`: Held-out OASIS test preset loader paired with existing MRI slices plus full manual entry.
+- `4A`: `300 s` configurable timeout (`API_TIMEOUT_SECONDS`), RAG cold-latency notice, and double-submit lock.
+- `5A`: Decoupled `frontend/api_client.py` + `MockTransport` unit tests + Streamlit `AppTest` + live dual-server startup check.
+
+**Files created/changed:**
+- `requirements.txt` (pinned `plotly==7.2.0`, `streamlit==1.68.0`)
+- `frontend/__init__.py` (new)
+- `frontend/api_client.py` (new)
+- `frontend/app.py` (implemented)
+- `tests/test_frontend.py` (new)
+- `docs/explanations/09_streamlit_frontend.md` & `docs/explanations/09_streamlit_frontend.pdf` (new)
+
+**Verification:**
+- `.\.venv\Scripts\python.exe -m pytest -v` → `60 passed, 1 warning in 99.68s` (6 M9 + 54 prior M1–M8 tests).
+- Live dual-server verification (`uvicorn :8000` + `streamlit :8501`):
+  - `GET http://127.0.0.1:8501/_stcore/health` → `200 (ok)`, `GET /` → `200` (`7,863` HTML bytes).
+  - `MediAssistClient.get_health()` → `status="ok"`, `NVIDIA GeForce RTX 3060 Laptop GPU`.
+  - Loaded preset `CDR 0.0 — Tabular: OAS2_0008_MR1 | MRI: OAS1_0002_MR1_s131.png` (`48,876` bytes), ran live multipart `POST /assess` (`tabular`, `cv`) → `session_id=16f7983a379542a69558a99e37e75e97`, `predicted_cdr=0.0`, `cv_confidence=0.9217`, `heatmap_bytes=63,362`, `elapsed_seconds=2.911`, 5 CDR bars & 5 TreeSHAP drivers rendered cleanly.
+- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\09_streamlit_frontend.md docs\explanations\09_streamlit_frontend.pdf` → `7 pages`, verified via `pymupdf`.
+
+**Issues/risks:**
+- FastAPI (`8000`) and Streamlit (`8501`) currently launch via two separate local terminal commands; M10 (`docker-compose.yml`) will orchestrate them cleanly with `MEDIASSIST_API_URL=http://backend:8000`.
+
+**PDF:** `docs/explanations/09_streamlit_frontend.pdf`  
+**Next module:** M10 — Docker & Deployment (`Dockerfile`, `docker-compose.yml`)
