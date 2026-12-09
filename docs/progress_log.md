@@ -124,3 +124,46 @@
 
 **PDF:** `docs/explanations/03_tabular_pipeline.pdf`  
 **Next module:** M4 — Tabular Agent (`backend/agents/tabular_agent.py`)
+
+---
+
+## Module Report: M4 — Tabular Agent (`train_tabular_model.py` + `tabular_agent.py`)
+**Date:** 2026-12-09  
+**Built:**
+- Installed and pinned `xgboost==3.4.1` in `requirements.txt`.
+- Implemented `backend/scripts/train_tabular_model.py` running a 108-config grid search over unweighted vs. fold-isolated balanced `sample_weight` using 5-fold `StratifiedGroupKFold` (`Subject ID`-grouped) inside `train.csv` optimizing QWK, evaluating `val.csv` and untouched `test.csv`, auditing overfitting gaps, and exporting portable JSON artifacts (`models/tabular_xgb/xgb_cdr_model.json`, `model_metadata.json`).
+- Implemented `backend/agents/tabular_agent.py` with case-insensitive feature normalization, M3 train-median fallback imputation + `agent_warnings`, 5-stage `class_probabilities` padding (`"3.0": 0.0`), per-patient native TreeSHAP (`pred_contribs=True`) top-5 drivers, and `tabular_node(state)` graceful degradation on CPU (`0 MB` VRAM).
+- Added 6 unit tests in `tests/test_tabular_agent.py` and generated `docs/explanations/04_tabular_agent.md` & `.pdf` (8 pages).
+
+**Why (key choices):**
+- `1A`: `xgboost==3.4.1` only + native C++ TreeSHAP (`pred_contribs=True`) without `shap`.
+- `2A`: Empirical CV comparison between unweighted (`oof_qwk=0.6282`) and balanced (`oof_qwk=0.6510`) weights; selected balanced + padded `class_probabilities` to 5 clinical stages.
+- `3A`: Regularized shallow trees (`max_depth=2, eta=0.05, min_child_weight=2, num_boost_round=60`) via 5-fold grouped CV inside `train`.
+- `4A`: Separated offline training (`train_tabular_model.py`) from runtime inference (`tabular_agent.py`) via XGBoost JSON.
+- `5A`: Case-insensitive input normalization + M3 train-median imputation fallback with explicit warnings.
+
+**Files created/changed:**
+- `requirements.txt` (pinned `xgboost==3.4.1`)
+- `backend/scripts/train_tabular_model.py` (new)
+- `backend/agents/tabular_agent.py` (implemented)
+- `tests/test_tabular_agent.py` (new)
+- `models/tabular_xgb/xgb_cdr_model.json` & `model_metadata.json` (gitignored under `models/`)
+- `docs/explanations/04_tabular_agent.md` & `docs/explanations/04_tabular_agent.pdf` (new)
+
+**Verification:**
+- `.\.venv\Scripts\python.exe -m backend.scripts.train_tabular_model`:
+  - Best Unweighted CV `oof_qwk = 0.6282` (`val_qwk = 0.4939`) vs. Best Balanced CV `oof_qwk = 0.6510` (selected).
+  - `train` (`263` rows / `104` subj): `QWK=0.7832`, `Acc=0.7909`, `MacroF1=0.7313`.
+  - `val` (`57` rows / `23` subj): `QWK=0.5331`, `Acc=0.5965`, `MacroF1=0.3750` (overfitting warning logged: `0.7832 - 0.5331 = 0.2501 > 0.15`).
+  - `test` (`53` rows / `23` subj): `QWK=0.7670`, `Acc=0.7547`, `MacroF1=0.6786`, `CM=[[26,3,0,0],[3,10,6,0],[0,1,4,0],[0,0,0,0]]` (zero errors > 1 adjacent stage).
+  - Global Gain: `MMSE (10.25) > Age (6.32) > EDUC (5.35) > nWBV (4.34) > ASF (4.08) > sex_male (3.41) > SES_missing (3.15) > SES (2.68) > eTIV (2.34)`.
+- `tabular_agent` spot checks on `test.csv`: Row 3 (`True 0.0 -> Pred 0.0`, `P(0.0)=0.6148`, `MMSE=30 (+0.92)`); Row 9 (`True 1.0 -> Pred 1.0`, `P(1.0)=0.5982`, `Age=66 (+0.53), MMSE=21 (+0.39)`).
+- `.\.venv\Scripts\python.exe -m pytest -v` → `28 passed, 1 warning in 8.84s` (9 M1 + 8 M2 + 5 M3 + 6 M4).
+- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\04_tabular_agent.md docs\explanations\04_tabular_agent.pdf` → `8 pages`, `484,378` bytes, verified via `pymupdf`.
+
+**Issues/risks:**
+- `val` (`23` subjects, `0` true `CDR=2.0`) showed sensitivity to inverse-frequency weighting (`5` borderline rows spilled into `CDR=2.0`), triggering the `> 0.15` overfitting audit flag against `train`, though `oof_qwk=0.6510` and `test_qwk=0.7670` generalized well.
+- `CDR=3.0` has `0` training samples in OASIS-2 (`P(CDR=3.0)=0.0`, flagged in `agent_warnings`).
+
+**PDF:** `docs/explanations/04_tabular_agent.pdf`  
+**Next module:** M5 — CV Data Pipeline (`MRI Slice Extraction, Preprocessing & Subject-Level Split`)
