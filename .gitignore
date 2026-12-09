@@ -54,3 +54,5 @@ data/raw/*.csv      # scoped to data/raw/ only
 data/raw/*.parquet
 *.zip
 *.tar.gz
+
+MEDIASSIST_AGENT_PROMPT.md
