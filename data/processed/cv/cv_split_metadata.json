@@ -1,0 +1,82 @@
+{
+  "dataset": "OASIS-1 2D Axial MRI (Kaggle)",
+  "raw_total_images": 86437,
+  "raw_unique_subjects": 347,
+  "raw_unique_sessions": 366,
+  "raw_unique_mpr_runs": 1417,
+  "selected_total_slices": 3660,
+  "slices_per_session_target": 10,
+  "depth_range": [
+    0.35,
+    0.65
+  ],
+  "image_size": [
+    224,
+    224,
+    3
+  ],
+  "subject_cdr_counts": {
+    "0.0": 266,
+    "0.5": 58,
+    "1.0": 21,
+    "2.0": 2
+  },
+  "split_info": {
+    "seed": 42,
+    "ratios": {
+      "train": 0.7,
+      "val": 0.15,
+      "test": 0.15
+    },
+    "stratified_by": "subject_cdr_bucket (0, 0.5, >=1.0)",
+    "splits": {
+      "train": {
+        "slices": 2530,
+        "sessions": 253,
+        "subjects": 242,
+        "cdr_slice_counts": {
+          "0.0": 1970,
+          "0.5": 400,
+          "1.0": 140,
+          "2.0": 20
+        }
+      },
+      "val": {
+        "slices": 570,
+        "sessions": 57,
+        "subjects": 52,
+        "cdr_slice_counts": {
+          "0.0": 450,
+          "0.5": 90,
+          "1.0": 30
+        }
+      },
+      "test": {
+        "slices": 560,
+        "sessions": 56,
+        "subjects": 53,
+        "cdr_slice_counts": {
+          "0.0": 430,
+          "0.5": 90,
+          "1.0": 40
+        }
+      }
+    },
+    "subject_overlap_check": {
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    }
+  },
+  "manifest_sha256": {
+    "train_slices.csv": "46f53152d5848b8ac3986a0dc4e474d0a0e43849325887392608c7776b004f14",
+    "val_slices.csv": "2689fe07419c86ab353a36b670d2cf83170abc20f528bb173ed5624ddf291fd9",
+    "test_slices.csv": "53126a6dda46fd992253940d848dc026fc3b503216ccd7d1713113866934564e"
+  },
+  "warnings": [
+    "CV dataset uses OASIS-1 2D axial slices (OAS1_*), separate from M3/M4 OASIS-2 tabular subjects (OAS2_*).",
+    "Deduplicated repeat mpr-* runs per session: 86437 raw slices -> 3660 canonical central slices across 366 sessions.",
+    "Severe class imbalance: Moderate Dementia (CDR=2.0) has only 2 subjects.",
+    "Missing class: CDR=3.0 has 0 subjects in OASIS-1 2D dataset."
+  ]
+}

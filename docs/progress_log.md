@@ -167,3 +167,48 @@
 
 **PDF:** `docs/explanations/04_tabular_agent.pdf`  
 **Next module:** M5 — CV Data Pipeline (`MRI Slice Extraction, Preprocessing & Subject-Level Split`)
+
+---
+
+## Module Report: M5 — CV Data Pipeline (`backend/cv/dataset.py` + `backend/scripts/prepare_cv_data.py`)
+**Date:** 2026-12-09  
+**Built:**
+- Installed and pinned `opencv-python-headless==5.1.0.95` and `nibabel==5.5.0` in `requirements.txt`; added `data/processed/cv/images/` to `.gitignore`.
+- Implemented `backend/cv/dataset.py` with `[1%, 99%]` percentile intensity clipping, foreground cropping, aspect-ratio square padding, `224x224` RGB conversion (`preprocess_mri_slice`), 3D NIfTI/Analyze central slice extraction (`extract_central_slices_from_nifti`), anatomically safe train/eval `torchvision` transforms, and PyTorch `MRISliceDataset`.
+- Implemented `backend/scripts/prepare_cv_data.py` to scan `data/raw/oasis_mri_2d/`, deduplicate repeat `mpr-*` runs per session, select 10 central slices (`35%–65%` depth) per session, perform deterministic `70/15/15` subject-level stratified splitting (`seed=42`, pairwise zero-overlap assertions), and export `224x224` RGB PNGs + slice manifests + aggregate `cv_split_metadata.json`.
+- Added 6 unit tests in `tests/test_cv_data_pipeline.py` and generated `docs/explanations/05_cv_data_pipeline.md` & `.pdf` (4 pages).
+
+**Why (key choices):**
+- `1B`: Used Kaggle OASIS-1 2D axial slices (`ninadaithal/imagesoasis`) with parsed `OAS1_XXXX` Subject IDs for strict subject-level anti-leakage hygiene.
+- `2A`: Installed `opencv-python-headless==5.1.0.95` + `nibabel==5.5.0` for both 2D PNGs and 3D `.nii/.img` inference support.
+- `3A`: `K=10` canonical central slices per session, `[1%, 99%]` clip, square-padded `224x224` RGB PNGs.
+- `4A`: Safe `torchvision` rigid/affine + mild brightness/contrast jitter on `train` only.
+- `5A`: 4-stage ordinal CDR (`0.0, 0.5, 1.0, 2.0 -> 0..3`) subject-level split (`seed=42`).
+
+**Files created/changed:**
+- `.gitignore` (ignore `data/processed/cv/images/`)
+- `requirements.txt` (pinned `opencv-python-headless==5.1.0.95`, `nibabel==5.5.0`)
+- `backend/cv/__init__.py` & `backend/cv/dataset.py` (new)
+- `backend/scripts/prepare_cv_data.py` (new)
+- `tests/test_cv_data_pipeline.py` (new)
+- `data/processed/cv/` (`train_slices.csv`, `val_slices.csv`, `test_slices.csv`, `images/` gitignored; `cv_split_metadata.json` generated)
+- `docs/explanations/05_cv_data_pipeline.md` & `docs/explanations/05_cv_data_pipeline.pdf` (new)
+
+**Verification:**
+- `.\.venv\Scripts\python.exe -m backend.scripts.prepare_cv_data`:
+  - Raw scanned: `86,437` images | `1,417` `mpr` runs | `366` sessions | `347` subjects (`0` unmatched, `0` multi-class subjects).
+  - Exported `3,660` canonical `224x224x3` RGB PNGs:
+    - `train`: `2,530` slices | `253` sessions | `242` subjects (`CDR={'0.0': 1970, '0.5': 400, '1.0': 140, '2.0': 20}`)
+    - `val`: `570` slices | `57` sessions | `52` subjects (`CDR={'0.0': 450, '0.5': 90, '1.0': 30}`)
+    - `test`: `560` slices | `56` sessions | `53` subjects (`CDR={'0.0': 430, '0.5': 90, '1.0': 40}`)
+  - Subject overlap: `train_val=0`, `train_test=0`, `val_test=0`.
+- `DataLoader` (`batch_size=16`): `(16, 3, 224, 224)` `torch.float32`, `min=-2.118, max=2.640`, `missing=0` across all 3 splits.
+- `.\.venv\Scripts\python.exe -m pytest -v` → `34 passed, 1 warning in 51.02s` (9 M1 + 8 M2 + 5 M3 + 6 M4 + 6 M5).
+- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\05_cv_data_pipeline.md docs\explanations\05_cv_data_pipeline.pdf` → `4 pages`, `450,429` bytes, verified via `pymupdf`.
+
+**Issues/risks:**
+- Extreme class imbalance in OASIS-1 2D: `77.9%` Non Demented (`2,850/3,660`), only `2` subjects (`20` slices) for `CDR=2.0` (both in `train`), and `0` for `CDR=3.0`.
+- CV subjects (`OAS1_*`) are disjoint from Tabular subjects (`OAS2_*`), so M7 evaluates multimodal agents as specialist predictors rather than shared-patient late fusion during offline training.
+
+**PDF:** `docs/explanations/05_cv_data_pipeline.pdf`  
+**Next module:** M6 — CV Agent (`backend/agents/cv_agent.py` + 2D CNN Transfer Learning)

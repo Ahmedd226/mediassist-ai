@@ -55,4 +55,7 @@ data/raw/*.parquet
 *.zip
 *.tar.gz
 
+# Processed CV extracted MRI slice PNGs
+data/processed/cv/images/
+
 MEDIASSIST_AGENT_PROMPT.md
