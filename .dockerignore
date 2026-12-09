@@ -1,0 +1,29 @@
+# Version control & editor metadata
+.git
+.gitignore
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Python environments & test caches
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Secrets & environment files (mounted cleanly at runtime)
+.env
+*.env
+
+# Local weights, datasets, vectorstore & artifacts (bind-mounted in compose)
+models/
+data/
+docs/
+notebooks/
+tests/
+MEDIASSIST_AGENT_PROMPT.md

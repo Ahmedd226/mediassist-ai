@@ -1,0 +1,12 @@
+# CPU-only override for environments without NVIDIA Container Toolkit / CUDA GPUs.
+# Usage: docker compose -f docker/docker-compose.yml -f docker/docker-compose.cpu.yml up --build
+
+services:
+  backend:
+    environment:
+      # Disable 4-bit bitsandbytes CUDA quantization on CPU hosts (requires sufficient system RAM).
+      LLM_LOAD_IN_4BIT: "false"
+    deploy:
+      resources:
+        reservations:
+          devices: !reset []

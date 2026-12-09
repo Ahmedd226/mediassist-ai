@@ -377,3 +377,40 @@
 
 **PDF:** `docs/explanations/09_streamlit_frontend.pdf`  
 **Next module:** M10 — Docker & Deployment (`Dockerfile`, `docker-compose.yml`)
+
+
+---
+
+## Module Report: M10 — Docker & Deployment (`docker/Dockerfile` + `docker/docker-compose.yml`)
+**Date:** 2026-12-09  
+**Built:**
+- Created `.dockerignore` excluding `.git`, `.venv/`, `.env`, `*.env`, `models/`, `data/`, `docs/`, `notebooks/`, `tests/`, and `MEDIASSIST_AGENT_PROMPT.md` from Docker build context.
+- Created `.env.example` documenting all runtime environment variables (`HF_TOKEN`, LLM quantization, BGE embeddings, ChromaDB, CORS, `MEDIASSIST_API_URL`, `API_TIMEOUT_SECONDS`) with safe placeholder defaults.
+- Implemented multi-target `docker/Dockerfile` on `python:3.12-slim` with non-root `appuser` (`base`, `backend` with CUDA PyTorch wheels + FastAPI/Uvicorn + healthcheck, and lightweight `frontend` with Streamlit/Plotly/httpx/pandas/pillow + healthcheck).
+- Implemented `docker/docker-compose.yml` (`mediassist-backend` on `8000` with NVIDIA GPU reservation, `:ro` mounts for `models/` & `data/vectorstore/`, `:rw` `data/processed/`, named `hf_cache`, and `mediassist-frontend` on `8501` waiting on `service_healthy` + `http://backend:8000`) plus `docker/docker-compose.cpu.yml` (`!reset []` GPU override for CPU-only hosts).
+- Created portfolio-grade root `README.md`, added 5 container/config tests in `tests/test_docker_config.py`, and generated `docs/explanations/10_docker_deployment.md` & `.pdf` (7 pages).
+
+**Why (key choices):**
+- `1A`: Multi-target Dockerfile (`backend` + lightweight `frontend`) avoids duplicating PyTorch/CUDA into the Streamlit container.
+- `2A`: `python:3.12-slim` + PyTorch CUDA wheels + NVIDIA reservation (plus clean CPU override) keeps `.venv` Python 3.12 parity without multi-GB CUDA OS bloat.
+- `3A`: Host bind mounts (`models/`, `data/vectorstore/`, `data/processed/`) + named `hf_cache` + `.dockerignore` protect weights, patient files, and `.env` secrets.
+- `4B`: Daemon-free verification via `docker compose config` and automated `tests/test_docker_config.py` checks while Docker Desktop is stopped.
+- `5A`: Complete root `README.md` + `.env.example` documenting verified metrics, limitations, and dual quickstarts.
+
+**Files created/changed:**
+- `.dockerignore` & `.env.example` (new)
+- `docker/Dockerfile` & `docker/docker-compose.yml` (implemented) & `docker/docker-compose.cpu.yml` (new)
+- `README.md` (new)
+- `tests/test_docker_config.py` (new)
+- `docs/explanations/10_docker_deployment.md` & `docs/explanations/10_docker_deployment.pdf` (new)
+
+**Verification:**
+- `docker compose -f docker/docker-compose.yml config --quiet` → exit `0`; `docker compose -f docker/docker-compose.yml -f docker/docker-compose.cpu.yml config --quiet` → exit `0` (`Docker 29.6.1`, `Compose v5.3.0`).
+- `.\.venv\Scripts\python.exe -m pytest -v` → `65 passed, 1 warning in 95.09s` (`5` new M10 + `60` prior M1–M9 tests).
+- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\10_docker_deployment.md docs\explanations\10_docker_deployment.pdf` → `7 pages`, verified via `pymupdf`.
+
+**Issues/risks:**
+- Live `docker compose build` / runtime container startup was not executed because Docker Desktop daemon was stopped (`4B`); build & container healthchecks are ready to test once Docker Desktop is started.
+
+**PDF:** `docs/explanations/10_docker_deployment.pdf`  
+**Next module:** All planned modules (M1–M10) complete!
