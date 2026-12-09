@@ -57,5 +57,6 @@ data/raw/*.parquet
 
 # Processed CV extracted MRI slice PNGs
 data/processed/cv/images/
+data/processed/cv/heatmaps/
 
 MEDIASSIST_AGENT_PROMPT.md

@@ -212,3 +212,48 @@
 
 **PDF:** `docs/explanations/05_cv_data_pipeline.pdf`  
 **Next module:** M6 — CV Agent (`backend/agents/cv_agent.py` + 2D CNN Transfer Learning)
+
+---
+
+## Module Report: M6 — CV Agent (`model.py` + `train_cv_model.py` + `cv_agent.py`)
+**Date:** 2026-12-09  
+**Built:**
+- Added `data/processed/cv/heatmaps/` to `.gitignore`.
+- Implemented `backend/cv/model.py` with `ResNet-18` (`IMAGENET1K_V1` pretrained, `Dropout(0.3)` + 4-class head), `freeze_backbone_for_warmup` / `unfreeze_top_blocks`, and hook-safe pure-PyTorch `generate_gradcam_overlay` (`layer4[-1]`, `COLORMAP_JET`).
+- Implemented `backend/scripts/train_cv_model.py` with two-stage transfer learning (3-epoch warmup `lr=1e-3` -> 12-epoch `layer3/layer4/fc` fine-tuning `lr=1e-4`, AdamW + CosineAnnealingLR + AMP `bfloat16`), dampened `1/sqrt(freq)` class weights, session-level `val` QWK early stopping, overfitting audit, and explicit VRAM cleanup exporting `models/cv_cnn/resnet18_cdr.pt` + `cv_model_metadata.json`.
+- Implemented `backend/agents/cv_agent.py` supporting 2D images, slice folders, and 3D `.nii/.nii.gz/.img` scans via mean-probability session pooling, Grad-CAM heatmap export, GPU tensor cleanup in `finally:`, and `cv_node(state)` graceful degradation.
+- Added 6 unit tests in `tests/test_cv_agent.py` and generated `docs/explanations/06_cv_agent.md` & `.pdf` (7 pages).
+
+**Why (key choices):**
+- `1A`: Locked `ResNet-18` backbone (~11.2M params, low VRAM footprint, clear `layer4` Grad-CAM).
+- `2A`: Two-stage warmup/fine-tuning with dampened `1/sqrt(freq)` weights (`[0.2368, 0.5254, 0.8881, 2.3497]`).
+- `3A`: Mean-probability session pooling + honest CDR-stage structural descriptors.
+- `4A`: Pure PyTorch forward/backward hooks + OpenCV `COLORMAP_JET` (zero extra deps).
+- `5A`: 2D / slice-dir / 3D NIfTI input support on auto-CUDA with explicit `finally:` cleanup.
+
+**Files created/changed:**
+- `.gitignore` (ignore `data/processed/cv/heatmaps/`)
+- `backend/cv/model.py` (new)
+- `backend/scripts/train_cv_model.py` (new)
+- `backend/agents/cv_agent.py` (implemented)
+- `tests/test_cv_agent.py` (new)
+- `models/cv_cnn/resnet18_cdr.pt` & `cv_model_metadata.json` (gitignored under `models/`)
+- `docs/explanations/06_cv_agent.md` & `docs/explanations/06_cv_agent.pdf` (new)
+
+**Verification:**
+- `.\.venv\Scripts\python.exe -m backend.scripts.train_cv_model` (RTX 3060, `6m35s`, best epoch `10`):
+  - Training VRAM: `peak_allocated_mb=312.81`, `peak_reserved_mb=360.0` (tightened `finally:` tensor cleanup afterward).
+  - `train` (`2,530` slices / `253` sess): `sess_QWK=0.9946`, `Acc=0.9960`, `MacroF1=0.9962` (`slice_QWK=0.9453`).
+  - `val` (`570` slices / `57` sess): `sess_QWK=0.5095`, `Acc=0.7895`, `MacroF1=0.4728` (`slice_QWK=0.4062`).
+  - `test` (`560` slices / `56` sess): `sess_QWK=0.4253`, `Acc=0.7321`, `MacroF1=0.3662`, `CM=[[39,4,0,0],[6,2,1,0],[1,3,0,0],[0,0,0,0]]` (`slice_QWK=0.4227`).
+- Runtime `predict_mri` on RTX 3060:
+  - 10-slice session `OAS1_0035_MR1` (True `1.0`): predicted `CDR 0.5` (`confidence=0.6921`), Grad-CAM PNG `(224, 224, 3)`, `55,938` bytes; `peak_allocated_mb=173.89`, `peak_reserved_mb=188.0`.
+  - Single slice `OAS1_0035_MR1_s121.png` (after tensor cleanup refinement): `peak_allocated_mb=168.96`, `peak_reserved_mb=184.0`, `post_cleanup_allocated_mb=58.94`.
+- `.\.venv\Scripts\python.exe -m pytest -v` → `40 passed, 1 warning in 57.93s` (9 M1 + 8 M2 + 5 M3 + 6 M4 + 6 M5 + 6 M6).
+- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\06_cv_agent.md docs\explanations\06_cv_agent.pdf` → `7 pages`, `452,516` bytes, verified via `pymupdf`.
+
+**Issues/risks:**
+- Pronounced overfitting (`train_sess_QWK=0.9946` vs. `val=0.5095`, `test=0.4253`) due to fine-tuning `layer3+4` on only `242` training subjects (`2` `CDR=2.0` subjects, `0` `CDR=3.0`); `3` of `4` `CDR=1.0` test sessions were predicted as adjacent `CDR=0.5` (`0` exact `CDR=1.0` test hits).
+
+**PDF:** `docs/explanations/06_cv_agent.pdf`  
+**Next module:** M7 — Orchestration (`backend/orchestrator/graph.py`)
