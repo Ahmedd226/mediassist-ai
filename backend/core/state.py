@@ -57,6 +57,7 @@ class CVOutput(TypedDict):
 class MedicalAssistantState(TypedDict):
     # --- Input / doctor selections ---
     patient_id: str
+    query: str | None                    # explicit clinical question for RAG; optional for pipeline/chat callers
     mri_path: str | None
     tabular_data: dict | None
     selected_agents: list[str]           # what the doctor checked in the UI
@@ -94,6 +95,7 @@ def create_initial_state(
     mri_path: str | None = None,
     tabular_data: dict | None = None,
     selected_agents: list[str] | None = None,
+    query: str | None = None,
 ) -> MedicalAssistantState:
     """
     Builds a fully-populated starting state. This is the ONLY place that
@@ -103,6 +105,7 @@ def create_initial_state(
     """
     return MedicalAssistantState(
         patient_id=patient_id,
+        query=query,
         mri_path=mri_path,
         tabular_data=tabular_data,
         selected_agents=selected_agents or [],

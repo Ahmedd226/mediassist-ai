@@ -43,3 +43,45 @@
 
 **PDF:** `docs/explanations/01_rag_ingestion.pdf`  
 **Next module:** M2 — RAG Node (`backend/agents/rag_agent.py`)
+
+---
+
+## Module Report: M2 — RAG Node (`backend/agents/rag_agent.py`)
+**Date:** 2026-12-09  
+**Built:**
+- Extended `backend/core/state.py` (approved Decision 1B) with optional `query: str | None` in `MedicalAssistantState` and `create_initial_state()`.
+- Implemented `backend/agents/rag_agent.py` with 3-tier `resolve_query_from_state()`, CPU-side `BAAI/bge-small-en-v1.5` query embedding (`0` MB VRAM), ChromaDB retrieval (`top_k=4`, cosine threshold `0.55`), and two-layer hallucination defense (LLM-skipping similarity gate + grounded system prompt).
+- Integrated `transformers` 4-bit NF4 `BitsAndBytesConfig` (`bfloat16` compute, `double_quant=True`, `device_map={"": 0}`, `attn_implementation="sdpa"`) over local `models/Mistral-7B-Instruct-v0.3/` with deterministic greedy decoding (`do_sample=False`, `max_new_tokens=384`), inline `[Source: <filename>, p.<pages>]` citations, portfolio disclaimer, and `finally:` GPU VRAM cleanup.
+- Added 8 unit tests in `tests/test_rag_agent.py` covering state resolution, local model discovery, cosine filtering, low-confidence LLM skipping, disclaimer enforcement, and graceful degradation.
+
+**Why (key choices):**
+- `1B`: Added optional `query` directly to `state.py` while keeping `chat_history` and patient-context fallbacks.
+- `2A`: Stored `Mistral-7B-Instruct-v0.3` (~14.5 GB sharded safetensors, excluding duplicate `consolidated.safetensors`) under `models/` on `D:`.
+- `3A`: `top_k=4`, `similarity_threshold=0.55` to block off-domain queries before loading the LLM.
+- `4B`: CPU-only BGE query embedding (`0` MB VRAM) so Mistral-7B NF4 receives the full 6 GB RTX 3060 budget.
+- `5A`: Strict grounded prompt + inline citations + non-clinical disclaimer + deterministic greedy decoding.
+
+**Files created/changed:**
+- `backend/core/state.py` (added optional `query: str | None`)
+- `backend/agents/__init__.py` (new)
+- `backend/agents/rag_agent.py` (implemented)
+- `tests/test_rag_agent.py` (new)
+- `docs/explanations/02_rag_node.md` & `docs/explanations/02_rag_node.pdf` (new)
+- `models/Mistral-7B-Instruct-v0.3/` (downloaded weights & tokenizer, gitignored)
+
+**Verification:**
+- `.\.venv\Scripts\python.exe -m pytest -v` → `17 passed, 1 warning in 11.14s` (9 M1 + 8 M2).
+- RTX 3060 GPU end-to-end runs (`4-bit NF4`, `Mistral-7B-Instruct-v0.3`):
+  - Query 1 (CDR-SOB): `43.91s`, `peak_allocated_mb=4905.58`, `peak_reserved_mb=4986.0`, `post_cleanup_allocated_mb=8.14`, `max_raw_similarity=0.7386`, cited `OBryant_2008_CDR_SOB_Staging_PMC3409562.pdf`.
+  - Query 2 (AAN MCI): `33.30s`, `peak_allocated_mb=5449.93`, `peak_reserved_mb=5538.0`, `post_cleanup_allocated_mb=8.14`, `max_raw_similarity=0.7984`, cited `AAN_2018_MCI_Guideline_PMC5772157.pdf`.
+  - Query 3 (Pancreatic chemo — off-topic medical): `0.6179 >= 0.55`, Mistral ran (`29.56s`, `peak_reserved_mb=5728.0`, `post_cleanup=8.14`) and refused via Layer 2 prompt without hallucinating.
+  - Query 4 (Chocolate chip cookies — off-domain via `rag_node`): `0.4282 < 0.55`, skipped LLM (`0 MB` VRAM), `rag_status='success'`, warning appended to `agent_warnings`.
+  - `rag_node(create_initial_state(...))` on Query 1: `38.15s`, `peak_reserved_mb=4994.0`, `post_cleanup=8.14`, returned exact keys `['agent_warnings', 'rag_output', 'rag_status']`.
+- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\02_rag_node.md docs\explanations\02_rag_node.pdf` → `5 pages`, `441,028` bytes, verified via `pymupdf`.
+
+**Issues/risks:**
+- Peak reserved VRAM reached `5,728 MB` on 4-chunk context (`~416 MB` below the `6,144 MB` hardware ceiling); keeping BGE on CPU and `max_new_tokens=384` is essential.
+- On Query 1, WordPiece-decoded O'Bryant tables (`p.9-11`) + figure captions (`p.8`) crowded out `p.1-2` prose from top-4, causing Mistral to hedge on CDR `1.0` (`4.5-9.0`) and add a minor trailing contradiction on CDR `2`/`3`.
+
+**PDF:** `docs/explanations/02_rag_node.pdf`  
+**Next module:** M3 — Tabular Data Pipeline (`OASIS-2 Longitudinal`)
