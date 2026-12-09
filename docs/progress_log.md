@@ -295,3 +295,45 @@
 
 **PDF:** `docs/explanations/07_orchestration.pdf`  
 **Next module:** M8 — FastAPI Backend (`backend/api/main.py`)
+
+
+---
+
+## Module Report: M8 — FastAPI Backend (`backend/api/main.py`)
+**Date:** 2026-12-09  
+**Built:**
+- Installed and pinned `fastapi==0.166.0`, `python-multipart==0.0.34`, and `uvicorn==0.56.0` in `requirements.txt`.
+- Implemented `backend/api/__init__.py` and `backend/api/main.py` exposing `GET /health`, `POST /assess` (multipart MRI upload + JSON fields), `POST /assess/json`, `POST /chat/{session_id}`, and `GET /heatmaps/{filename}` via `create_app(...)` and `app`.
+- Implemented thread-safe bounded LRU `SessionStore` (`max=50`), process-wide `threading.Lock` serializing GPU inference across concurrent HTTP worker threads, `100 MB` streaming upload limit, compound `.nii.gz` / image extension allowlist, temp file cleanup in `finally:`, configurable `CORS_ORIGINS`, and basename/containment path-traversal guard for `/heatmaps/{filename}`.
+- Added 8 unit & integration tests in `tests/test_api.py` and generated `docs/explanations/08_fastapi_backend.md` & `.pdf` (8 pages).
+
+**Why (key choices):**
+- `1A`: Installed `fastapi==0.166.0` + `python-multipart==0.0.34` alongside `uvicorn==0.56.0` for multipart browser MRI uploads.
+- `2A`: 5-endpoint surface (`/health`, multipart `/assess`, `/assess/json`, `/chat/{session_id}`, `/heatmaps/{filename}`) for M9 Streamlit and CLI/Swagger clients.
+- `3A`: Bounded thread-safe in-memory LRU `SessionStore` (`max=50`) with shallow-copy safety and `404` on expired sessions.
+- `4A`: Synchronous `def` endpoints + process-wide `threading.Lock` so FastAPI threadpool handles blocking RTX 3060 work serially without starving `/health` or `/heatmaps/*`.
+- `5A`: Env-configurable `CORSMiddleware` (`localhost:8501`), strict extension/`100 MB` limits, and `.resolve().is_relative_to()` heatmap traversal defense.
+
+**Files created/changed:**
+- `requirements.txt` (pinned `fastapi==0.166.0`, `python-multipart==0.0.34`, `uvicorn==0.56.0`)
+- `backend/api/__init__.py` (new)
+- `backend/api/main.py` (implemented)
+- `tests/test_api.py` (new)
+- `docs/explanations/08_fastapi_backend.md` & `docs/explanations/08_fastapi_backend.pdf` (new)
+
+**Verification:**
+- `.\.venv\Scripts\python.exe -m pytest -v` → `54 passed, 1 warning in 100.08s` (8 M8 + 46 prior M1–M7 tests).
+- Live `uvicorn` + RTX 3060 HTTP verification via `httpx`:
+  - `GET /health` → `200`, `status="ok"`, all 5 artifacts `true`, `NVIDIA GeForce RTX 3060 Laptop GPU`, `active_sessions=0`, `inference_busy=false`.
+  - `POST /assess` (`multipart/form-data`, OASIS-2 test row 0 + OASIS-1 test slice 0 PNG, `selected_agents=["tabular", "cv"]`) → `200`, `session_id=1e74465df428486f9f84dcb9fc22958f`, Tabular `CDR 1.0`, CV `conf=0.8863`, `heatmap_url=/heatmaps/LIVE_M8_DEMO_gradcam.png`, `elapsed_seconds=2.445`, discordance flagged.
+  - `GET /heatmaps/LIVE_M8_DEMO_gradcam.png` → `200`, `image/png`, `58,775` bytes.
+  - `POST /chat/1e74465df428486f9f84dcb9fc22958f` → `200`, `rag_status="success"`, `elapsed_seconds=141.995`, `chat_history` length `2`, cited `OBryant_2008_CDR_SOB_Staging_PMC3409562.pdf` (`p.3-4`).
+  - Post-run `/health`: `active_sessions=1`, `inference_busy=false`, `stray_temp_uploads=0`.
+- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\08_fastapi_backend.md docs\explanations\08_fastapi_backend.pdf` → `8 pages`, verified via `pymupdf`.
+
+**Issues/risks:**
+- In-memory `SessionStore` resets on server restart (acceptable for single-node portfolio use; swappable for SQLite/Redis later if needed).
+- Real cold 4-bit Mistral-7B follow-up chat takes `~142 s` on RTX 3060, so M9 Streamlit HTTP client timeouts must be set >= `300 s`.
+
+**PDF:** `docs/explanations/08_fastapi_backend.pdf`  
+**Next module:** M9 — Streamlit Frontend (`frontend/app.py`)
