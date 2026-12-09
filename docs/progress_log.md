@@ -257,3 +257,41 @@
 
 **PDF:** `docs/explanations/06_cv_agent.pdf`  
 **Next module:** M7 — Orchestration (`backend/orchestrator/graph.py`)
+
+---
+
+## Module Report: M7 — Orchestration (`backend/orchestrator/graph.py`)
+**Date:** 2026-12-09  
+**Built:**
+- Installed and pinned `langgraph==1.3.0` in `requirements.txt`.
+- Implemented `backend/orchestrator/graph.py` (`validator_node` with B+C hybrid auto-infer and input-gated mismatch filtering, strict sequential conditional chain `tabular -> cv -> rag -> report_assembler`, deterministic Markdown `report_assembler_node` with multimodal concordance check & disclaimer, `build_graph`, `run_assessment`, `run_chat_turn`, and CLI).
+- Added 6 unit tests in `tests/test_orchestrator.py` and generated `docs/explanations/07_orchestration.md` & `.pdf` (7 pages).
+
+**Why (key choices):**
+- `1A`: Installed `langgraph==1.3.0` inside existing `backend/orchestrator/graph.py`.
+- `2A`: B+C hybrid validator auto-infers from inputs when `selected_agents` is empty, or gracefully drops/warns on mismatched selections.
+- `3A`: Strict sequential `tabular -> cv -> rag` prevents 6 GB VRAM collisions between ResNet-18 and Mistral-7B and enables multimodal RAG synthesis.
+- `4A`: Deterministic Markdown report assembler (`0 MB` VRAM, `<5 ms`) with ordinal concordance checking.
+- `5A`: Added `run_chat_turn(state, user_message)` preserving Tabular/CV outputs and `agent_warnings` without duplication.
+
+**Files created/changed:**
+- `requirements.txt` (pinned `langgraph==1.3.0`)
+- `backend/orchestrator/__init__.py` (new)
+- `backend/orchestrator/graph.py` (implemented)
+- `tests/test_orchestrator.py` (new)
+- `docs/explanations/07_orchestration.md` & `docs/explanations/07_orchestration.pdf` (new)
+
+**Verification:**
+- `.\.venv\Scripts\python.exe -m pytest -v` → `46 passed, 1 warning in 67.84s` (9 M1 + 8 M2 + 5 M3 + 6 M4 + 6 M5 + 6 M6 + 6 M7).
+- Real multimodal RTX 3060 E2E (`DEMO_MULTIMODAL`, `150.24s`, zero OOM):
+  - `agents_to_run=['tabular', 'cv', 'rag']`, `statuses=success/success/success`.
+  - Tabular `CDR 1.0` (`0.598`), CV `CDR 0.0` (`0.6656`, Grad-CAM saved at `DEMO_MULTIMODAL_gradcam.png`), concordance flagged 2-stage discordance, RAG synthesized query from both and cited `OBryant_2008` (`0.7995`) + `Franko_Joly_2013` (`0.7821`).
+- Real graceful degradation (`DEMO_DEGRADE`, `selected_agents=['tabular', 'cv']` with `mri_path=None`): `agents_to_run=['tabular']`, `tabular=success`, `cv=failed` with mismatch warning.
+- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\07_orchestration.md docs\explanations\07_orchestration.pdf` → `7 pages`, `419,457` bytes, verified via `pymupdf`.
+
+**Issues/risks:**
+- End-to-end multimodal execution takes `~150 s` cold on RTX 3060 because ResNet-18 and 4-bit NF4 Mistral-7B reload/unload cleanly to avoid 6 GB VRAM collisions; M8 FastAPI should account for request timeouts or async execution.
+- Long multimodal RAG answers hit `max_new_tokens=384` near the final sentence.
+
+**PDF:** `docs/explanations/07_orchestration.pdf`  
+**Next module:** M8 — FastAPI Backend (`backend/api/main.py`)
