@@ -1,0 +1,122 @@
+{
+  "dataset": "OASIS-2 Longitudinal",
+  "feature_columns": [
+    "Age",
+    "sex_male",
+    "EDUC",
+    "SES",
+    "MMSE",
+    "eTIV",
+    "nWBV",
+    "ASF",
+    "SES_missing"
+  ],
+  "id_columns": [
+    "Subject ID",
+    "MRI ID"
+  ],
+  "dropped_columns": [
+    "Group",
+    "Hand",
+    "Visit",
+    "MR Delay"
+  ],
+  "target_column": "CDR",
+  "target_class_column": "cdr_class",
+  "cdr_to_class": {
+    "0.0": 0,
+    "0.5": 1,
+    "1.0": 2,
+    "2.0": 3,
+    "3.0": 4
+  },
+  "audit": {
+    "total_rows": 373,
+    "unique_subjects": 150,
+    "visits_per_subject": {
+      "min": 2,
+      "median": 2.0,
+      "max": 5
+    },
+    "missing_counts": {
+      "SES": 19,
+      "MMSE": 2
+    },
+    "row_cdr_counts": {
+      "0.0": 206,
+      "0.5": 123,
+      "1.0": 41,
+      "2.0": 3
+    },
+    "subject_max_cdr_counts": {
+      "0.0": 70,
+      "0.5": 54,
+      "1.0": 23,
+      "2.0": 3
+    },
+    "group_counts": {
+      "Nondemented": 190,
+      "Demented": 146,
+      "Converted": 37
+    },
+    "hand_unique_values": [
+      "R"
+    ],
+    "warnings": [
+      "Dropped 'Group' column because it encodes clinical diagnosis / future longitudinal conversion (target leakage).",
+      "Dropped 'Hand' column because it has zero variance in OASIS-2 (['R']).",
+      "Excluded 'Visit' and 'MR Delay' from features so M4 matches single-visit clinical inference.",
+      "Severe class imbalance: CDR=2.0 has only 3 sessions (3 subjects).",
+      "Missing class: CDR=3.0 (severe dementia) has 0 samples in OASIS-2; OASIS-3 upgrade is required for 5-stage coverage."
+    ]
+  },
+  "split_info": {
+    "seed": 42,
+    "ratios": {
+      "train": 0.7,
+      "val": 0.15,
+      "test": 0.15
+    },
+    "stratified_by": "subject_max_cdr_bucket (0.0, 0.5, >=1.0)",
+    "splits": {
+      "train": {
+        "rows": 263,
+        "subjects": 104,
+        "cdr_counts": {
+          "0.0": 150,
+          "0.5": 79,
+          "1.0": 31,
+          "2.0": 3
+        }
+      },
+      "val": {
+        "rows": 57,
+        "subjects": 23,
+        "cdr_counts": {
+          "0.0": 27,
+          "0.5": 25,
+          "1.0": 5
+        }
+      },
+      "test": {
+        "rows": 53,
+        "subjects": 23,
+        "cdr_counts": {
+          "0.0": 29,
+          "0.5": 19,
+          "1.0": 5
+        }
+      }
+    },
+    "subject_overlap_check": {
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    }
+  },
+  "output_sha256": {
+    "train.csv": "16c399cfe410146ca320518204ceda6c3cf2b3e6d4055f110b17b0becc80ce96",
+    "val.csv": "0c27de1d5962dd25db084e84e7987526f244b028100b1f853694e4a9ff88bf9a",
+    "test.csv": "309e65f263a48485500d9855a35bba83487d40c0e1cd6e14e8f3e46172d74eeb"
+  }
+}

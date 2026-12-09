@@ -85,3 +85,42 @@
 
 **PDF:** `docs/explanations/02_rag_node.pdf`  
 **Next module:** M3 — Tabular Data Pipeline (`OASIS-2 Longitudinal`)
+
+---
+
+## Module Report: M3 — Tabular Data Pipeline (`backend/scripts/prepare_tabular_data.py`)
+**Date:** 2026-12-09  
+**Built:**
+- Installed and pinned `pandas==3.1.2` in `requirements.txt`.
+- Implemented `backend/scripts/prepare_tabular_data.py` with raw OASIS-2 schema/domain validation, aggregate leakage/imbalance auditing, deterministic subject-level `70/15/15` stratified splitting (`seed=42`, pairwise overlap assertions), train-only median imputation + `SES_missing` flag, and reproducible CSV + aggregate JSON export.
+- Added 5 unit tests in `tests/test_prepare_tabular_data.py` verifying zero subject overlap, determinism, train-only imputation isolation, leakage-column removal, and aggregate-JSON privacy (`"OAS2_" not in json`).
+- Generated `docs/explanations/03_tabular_pipeline.md` & `.pdf` (4 pages).
+
+**Why (key choices):**
+- `1A`: Placed OASIS-2 CSV at `data/raw/oasis2/oasis_longitudinal.csv`.
+- `2A`: Installed `pandas==3.1.2` and exported human-readable CSVs + JSON metadata.
+- `3A`: `70/15/15` subject-level split (`104 / 23 / 23` subjects) stratified by `min(max_cdr, 1.0)`.
+- `4B`: Train-only median imputation + `SES_missing` flag saved in `imputation_stats.json`.
+- `5A`: Core single-visit clinical features (`Age`, `sex_male`, `EDUC`, `SES`, `MMSE`, `eTIV`, `nWBV`, `ASF`, `SES_missing`), dropping `Group`, `Hand`, `Visit`, and `MR Delay`.
+
+**Files created/changed:**
+- `requirements.txt` (pinned `pandas==3.1.2`)
+- `backend/scripts/prepare_tabular_data.py` (new)
+- `tests/test_prepare_tabular_data.py` (new)
+- `data/processed/tabular/` (`train.csv`, `val.csv`, `test.csv` gitignored; `imputation_stats.json`, `split_metadata.json` generated)
+- `docs/explanations/03_tabular_pipeline.md` & `docs/explanations/03_tabular_pipeline.pdf` (new)
+
+**Verification:**
+- `.\.venv\Scripts\python.exe -m pytest -v` → `22 passed, 1 warning in 7.80s` (9 M1 + 8 M2 + 5 M3).
+- Two consecutive runs of `.\.venv\Scripts\python.exe -m backend.scripts.prepare_tabular_data` produced byte-identical SHA-256 hashes:
+  - `train`: `263` rows, `104` subjects (`CDR={'0.0': 150, '0.5': 79, '1.0': 31, '2.0': 3}`)
+  - `val`: `57` rows, `23` subjects (`CDR={'0.0': 27, '0.5': 25, '1.0': 5}`)
+  - `test`: `53` rows, `23` subjects (`CDR={'0.0': 29, '0.5': 19, '1.0': 5}`)
+  - Train medians: `{'Age': 77.0, 'EDUC': 15.0, 'SES': 2.0, 'MMSE': 29.0, 'eTIV': 1475.0, 'nWBV': 0.733, 'ASF': 1.19}`
+- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\03_tabular_pipeline.md docs\explanations\03_tabular_pipeline.pdf` → `4 pages`, `481,744` bytes, verified via `pymupdf`.
+
+**Issues/risks:**
+- Extreme class imbalance in OASIS-2: `CDR=2.0` has only `3` subjects (all in `train`, `0` in `val`/`test`) and `CDR=3.0` has `0` rows anywhere in OASIS-2. M4 must pad probability outputs to the 5-stage schema and note OASIS-2's coverage ceiling.
+
+**PDF:** `docs/explanations/03_tabular_pipeline.pdf`  
+**Next module:** M4 — Tabular Agent (`backend/agents/tabular_agent.py`)

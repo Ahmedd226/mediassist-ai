@@ -1,0 +1,25 @@
+{
+  "strategy": "train_median_plus_ses_missing_indicator",
+  "fit_on_split": "train",
+  "medians": {
+    "Age": 77.0,
+    "EDUC": 15.0,
+    "SES": 2.0,
+    "MMSE": 29.0,
+    "eTIV": 1475.0,
+    "nWBV": 0.733,
+    "ASF": 1.19
+  },
+  "imputed_cells_per_split": {
+    "train": {
+      "SES": 11,
+      "MMSE": 2
+    },
+    "val": {
+      "SES": 5
+    },
+    "test": {
+      "SES": 3
+    }
+  }
+}
