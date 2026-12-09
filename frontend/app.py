@@ -489,10 +489,12 @@ def _render_chat_tab() -> None:
         "Grounded in indexed dementia literature via CPU BGE + 4-bit NF4 Mistral-7B."
     )
 
-    for turn in st.session_state.get("chat_history") or []:
-        role = turn.get("role", "assistant")
-        with st.chat_message(role):
-            st.markdown(turn.get("content", ""))
+    messages_container = st.container()
+    with messages_container:
+        for turn in st.session_state.get("chat_history") or []:
+            role = turn.get("role", "assistant")
+            with st.chat_message(role):
+                st.markdown(turn.get("content", ""))
 
     prompt = st.chat_input("Ask a literature-grounded follow-up question about this patient...")
     if prompt:
@@ -500,30 +502,35 @@ def _render_chat_tab() -> None:
             base_url=st.session_state["api_url"],
             timeout=float(st.session_state["timeout_seconds"]),
         )
-        with st.chat_message("user"):
-            st.markdown(prompt)
-        with st.chat_message("assistant"):
-            try:
-                with st.spinner("Retrieving literature & generating grounded reply (~2 min cold on RTX 3060)..."):
-                    chat_resp = client.send_chat(session_id=session_id, message=prompt)
-                st.markdown(chat_resp.get("reply") or "")
-                st.session_state["chat_history"] = list(chat_resp.get("chat_history") or [])
-                rag_out = chat_resp.get("rag_output")
-                if isinstance(rag_out, dict):
-                    assessment["rag_output"] = rag_out
-                    assessment["rag_status"] = chat_resp.get("rag_status", assessment.get("rag_status"))
-                    chunks = rag_out.get("retrieved_chunks") or []
-                    if chunks:
-                        with st.expander(f"Cited Sources ({len(chunks)})", expanded=False):
-                            for ch in chunks:
-                                meta = ch.get("metadata") or {}
-                                st.write(
-                                    f"- `{ch.get('source_document')}` "
-                                    f"(p.{meta.get('page_start', '?')}-{meta.get('page_end', '?')}, "
-                                    f"similarity={meta.get('similarity', 'n/a')})"
-                                )
-            except APIError as exc:
-                st.error(f"Chat request failed: {exc}")
+        with messages_container:
+            with st.chat_message("user"):
+                st.markdown(prompt)
+            with st.chat_message("assistant"):
+                try:
+                    with st.spinner("Retrieving literature & generating grounded reply (~2 min cold on RTX 3060)..."):
+                        chat_resp = client.send_chat(session_id=session_id, message=prompt)
+                    st.markdown(chat_resp.get("reply") or "")
+                    if chat_resp.get("rag_status") == "failed":
+                        warnings = chat_resp.get("agent_warnings") or []
+                        if warnings:
+                            st.warning(str(warnings[-1]))
+                    st.session_state["chat_history"] = list(chat_resp.get("chat_history") or [])
+                    rag_out = chat_resp.get("rag_output")
+                    if isinstance(rag_out, dict):
+                        assessment["rag_output"] = rag_out
+                        assessment["rag_status"] = chat_resp.get("rag_status", assessment.get("rag_status"))
+                        chunks = rag_out.get("retrieved_chunks") or []
+                        if chunks:
+                            with st.expander(f"Cited Sources ({len(chunks)})", expanded=False):
+                                for ch in chunks:
+                                    meta = ch.get("metadata") or {}
+                                    st.write(
+                                        f"- `{ch.get('source_document')}` "
+                                        f"(p.{meta.get('page_start', '?')}-{meta.get('page_end', '?')}, "
+                                        f"similarity={meta.get('similarity', 'n/a')})"
+                                    )
+                except APIError as exc:
+                    st.error(f"Chat request failed: {exc}")
 
 
 def main() -> None:

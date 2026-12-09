@@ -18,7 +18,7 @@ services:
       HF_HOME: "/home/appuser/.cache/huggingface"
     volumes:
       - ../models:/app/models:ro
-      - ../data/vectorstore:/app/data/vectorstore:ro
+      - ../data/vectorstore:/app/data/vectorstore:rw
       - ../data/processed:/app/data/processed:rw
       - hf_cache:/home/appuser/.cache/huggingface
     deploy:

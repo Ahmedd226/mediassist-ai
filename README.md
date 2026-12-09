@@ -2,7 +2,7 @@
 
 > **Medical Safety Disclaimer:** MediAssist AI is an academic portfolio decision-support project, **not a medical device, diagnostic tool, or clinical advice**. All predictions, Grad-CAM visualizations, and literature syntheses are generated purely for AI engineering demonstration and must be reviewed by a qualified clinician.
 
-An end-to-end **local, privacy-preserving multimodal AI clinical assistant** built with **LangGraph**, **FastAPI**, **Streamlit**, **PyTorch**, **XGBoost**, and **4-bit NF4 Mistral-7B-Instruct-v0.3** — engineered to fit comfortably inside an **NVIDIA RTX 3060 Laptop GPU (6 GB VRAM)** via strict sequential model loading and explicit VRAM cleanup.
+An end-to-end **local, privacy-preserving multimodal AI clinical assistant** built with **LangGraph**, **FastAPI**, **Streamlit**, **PyTorch**, **XGBoost**, and **4-bit NF4 Mistral-7B-Instruct-v0.3** — engineered to run locally on **consumer 6 GB VRAM GPUs** via strict sequential model loading and explicit VRAM cleanup.
 
 ---
 

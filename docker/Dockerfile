@@ -24,7 +24,20 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /app/requirements.txt
-RUN python -m pip install --extra-index-url "${PYTORCH_INDEX_URL}" -r /app/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    unset PIP_NO_CACHE_DIR \
+    && python -m pip install \
+        --retries 10 \
+        --timeout 120 \
+        --extra-index-url "${PYTORCH_INDEX_URL}" \
+        -r /app/requirements.txt
+
+# Triton JIT (used by PyTorch 2.13 CUDA rotary ops on Linux) requires gcc + libc6-dev.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        gcc \
+        libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY backend /app/backend
 

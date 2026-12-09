@@ -334,6 +334,42 @@ def run_assessment(
     return compiled.invoke(initial)
 
 
+def _build_contextual_chat_query(
+    state: MedicalAssistantState,
+    user_message: str,
+) -> str:
+    """Enrich short follow-up questions with patient staging and prior-turn context."""
+    parts: list[str] = []
+    tabular_output = state.get("tabular_output")
+    if isinstance(tabular_output, dict) and "predicted_cdr" in tabular_output:
+        parts.append(f"predicted CDR {tabular_output['predicted_cdr']}")
+
+    tabular_data = state.get("tabular_data")
+    if isinstance(tabular_data, dict):
+        mmse = tabular_data.get("MMSE")
+        if mmse is None:
+            mmse = tabular_data.get("mmse")
+        if mmse is not None:
+            parts.append(f"MMSE {mmse}")
+
+    cv_output = state.get("cv_output")
+    if isinstance(cv_output, dict):
+        findings = cv_output.get("predicted_findings") or []
+        if findings:
+            parts.append(str(findings[0]))
+
+    for turn in reversed(state.get("chat_history") or []):
+        if isinstance(turn, dict) and turn.get("role") == "user":
+            prior = str(turn.get("content") or "").strip()
+            if prior:
+                parts.append(f"prior question: '{prior[:160]}'")
+                break
+
+    if not parts:
+        return user_message
+    return f"Alzheimer's/MCI/dementia clinical context ({'; '.join(parts)}). Follow-up question: {user_message}"
+
+
 def run_chat_turn(
     state: MedicalAssistantState,
     user_message: str,
@@ -347,7 +383,7 @@ def run_chat_turn(
     compiled = graph or build_graph()
     next_state = dict(state)
     next_state["selected_agents"] = ["rag"]
-    next_state["query"] = msg
+    next_state["query"] = _build_contextual_chat_query(state, msg)
     next_state["rag_status"] = "pending"
 
     result = compiled.invoke(next_state)

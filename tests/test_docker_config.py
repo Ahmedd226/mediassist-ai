@@ -47,7 +47,7 @@ def test_docker_compose_yaml_services_volumes_gpu_and_env() -> None:
     assert backend["build"]["target"] == "backend"
     assert "8000:8000" in backend["ports"]
     assert "../models:/app/models:ro" in backend["volumes"]
-    assert "../data/vectorstore:/app/data/vectorstore:ro" in backend["volumes"]
+    assert "../data/vectorstore:/app/data/vectorstore:rw" in backend["volumes"]
     assert "../data/processed:/app/data/processed:rw" in backend["volumes"]
     assert "hf_cache:/app/home" not in backend["volumes"]
     assert "hf_cache:/home/appuser/.cache/huggingface" in backend["volumes"]

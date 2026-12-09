@@ -202,12 +202,15 @@ def test_run_chat_turn_multi_turn_preserves_context_without_duplication() -> Non
     assert len(s0["agent_warnings"]) == 1
 
     s1 = orch.run_chat_turn(s0, "What does AAN say about exercise?", graph=compiled)
-    s2 = orch.run_chat_turn(s1, "What about cholinesterase inhibitors?", graph=compiled)
+    s2 = orch.run_chat_turn(s1, "what kind", graph=compiled)
 
     assert len(s2["chat_history"]) == 4
     assert s2["chat_history"][0]["role"] == "user"
     assert s2["chat_history"][1]["role"] == "assistant"
-    assert s2["chat_history"][2]["content"] == "What about cholinesterase inhibitors?"
+    assert s2["chat_history"][2]["content"] == "what kind"
+    assert "predicted CDR 1.0" in s2["query"]
+    assert "prior question: 'What does AAN say about exercise?'" in s2["query"]
+    assert "Follow-up question: what kind" in s2["query"]
     # Prior multimodal outputs and warning count preserved without duplication
     assert s2["tabular_output"]["predicted_cdr"] == 1.0
     assert s2["cv_output"]["confidence"] == 0.71

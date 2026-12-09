@@ -1,7 +1,7 @@
 # MediAssist AI — Project Handoff
 
-**Last Updated:** 2026-12-09  
-**Current Phase:** Phase 7 Complete (`M1–M10` all implemented and verified locally; M10 uncommitted locally awaiting Ahmed's commit approval)  
+**Last Updated:** 2026-12-10  
+**Current Phase:** Phase 7 Complete (`M1–M10` all implemented, live-container verified on RTX 3060, and committed locally on `main`)  
 **Environment:** Windows, `.venv` Python 3.12.10 (`torch==2.13.0+cu132`, CUDA verified on NVIDIA GeForce RTX 3060 Laptop GPU, 6 GB VRAM), Docker CLI `29.6.1` / Compose `v5.3.0`
 
 ---
@@ -20,11 +20,11 @@
 - **M7 — Orchestration:** (committed `b6ff9e1`) `backend/orchestrator/graph.py` (`langgraph==1.3.0`), `tests/test_orchestrator.py` (`6 passed`), `07_orchestration.pdf` (7 pages)
 - **M8 — FastAPI Backend:** (committed `03bd3f2`) `backend/api/main.py` (`fastapi==0.166.0`, `python-multipart==0.0.34`, `uvicorn==0.56.0`), `tests/test_api.py` (`8 passed`), `08_fastapi_backend.pdf` (8 pages)
 - **M9 — Streamlit Frontend:** (committed `9512a31`) `frontend/app.py`, `frontend/api_client.py` (`streamlit==1.68.0`, `plotly==7.2.0`), `tests/test_frontend.py` (`6 passed`), `09_streamlit_frontend.pdf` (7 pages)
-- **M10 — Docker & Deployment:** (uncommitted locally, awaiting commit approval)
-  - `.dockerignore`, `.env.example`, `README.md`
-  - `docker/Dockerfile` (`base`, `backend`, `frontend`, non-root `appuser`, `HEALTHCHECK`), `docker/docker-compose.yml` (NVIDIA GPU + `:ro` model/vectorstore mounts + `service_healthy`), `docker/docker-compose.cpu.yml` (`!reset []` CPU override)
-  - `tests/test_docker_config.py` (`5 passed`; full suite `65 passed`; `docker compose config` exit `0` for GPU & CPU override)
-  - `docs/explanations/10_docker_deployment.md` & `docs/explanations/10_docker_deployment.pdf` (7 pages)
+- **M10 — Docker & Deployment:** (committed `5fbbb1c` + live-container verification fixes on `main`)
+  - `.dockerignore`, `.env.example`, `README.md`, `requirements.txt` (`python-dotenv==1.2.3` UTF-8)
+  - `docker/Dockerfile` (`base`, `backend` with BuildKit pip cache + `gcc`/`libc6-dev` for Triton CUDA JIT, `frontend`, non-root `appuser`, `HEALTHCHECK`), `docker/docker-compose.yml` (NVIDIA GPU + `:ro` `models/` + `:rw` `vectorstore/`/`processed/` + `service_healthy`), `docker/docker-compose.cpu.yml`
+  - Live Docker Desktop (`29.10.1`) verified: `docker-backend` (`10.6 GB`) & `docker-frontend` (`887 MB`) `Up (healthy)`, cross-container DNS `http://backend:8000`, RTX 3060 `/assess` (`3.071 s`), and multi-turn `/chat` (`120.634 s` & `126.828 s`, 4 cited chunks)
+  - `tests/test_docker_config.py`, `backend/orchestrator/graph.py` (`_build_contextual_chat_query`), `frontend/app.py` (chat container layout); full suite `65 passed in 44.18s`; `10_docker_deployment.pdf`
 
 ## Decisions Log
 ### Locked Architecture & Model Decisions (M1–M10)
@@ -39,12 +39,11 @@
 - **Deployment:** Multi-target Dockerfile (`python:3.12-slim` + CUDA wheels `backend` & slim `frontend`), Compose volumes (`models/`, `data/vectorstore/`, `data/processed/`, `hf_cache`), CPU override, root `README.md`
 
 ### Ahmed's M10 Choices
-- **M10 (`1A, 2A, 3A, 4B, 5A`):** Multi-target `backend` + lightweight `frontend` Dockerfile, `python:3.12-slim` + PyTorch CUDA wheels + NVIDIA GPU reservation (+ CPU override), bind-mounted weights/vectorstore + `.dockerignore`, daemon-free `docker compose config` + static/YAML tests, and portfolio `README.md` + `.env.example`.
+- **M10 (`1A, 2A, 3A, 4A, 5A`):** Multi-target `backend` + lightweight `frontend` Dockerfile, `python:3.12-slim` + PyTorch CUDA wheels + `gcc`/`libc6-dev` for Triton JIT + NVIDIA GPU reservation (+ CPU override), bind-mounted weights/vectorstore + `.dockerignore`, full live Docker Compose build/health/DNS/GPU chat verification, and portfolio `README.md` + `.env.example`.
 
 ## Open Items & Future Upgrades
-- **Git commit:** M10 files (`.dockerignore`, `.env.example`, `README.md`, `docker/`, `tests/test_docker_config.py`, `docs/`) await Ahmed's approval to commit locally.
-- **Optional Runtime Check:** Run `docker compose -f docker/docker-compose.yml up --build` once Docker Desktop is started to verify live container image builds on this machine.
+- **GitHub Push:** All 10 modules (`M1–M10`) and live Docker verification fixes are committed locally on `main` and ready for `git push` whenever desired.
 - **Future ML Upgrades:** OASIS-3 multimodal cohort alignment and 3D volumetric MRI modeling.
 
 ## Immediate Next Step
-Wait for Ahmed to review [10_docker_deployment.pdf](file:///d:/AI%20projects/mediassist-ai/docs/explanations/10_docker_deployment.pdf) and confirm committing M10 locally.
+Project complete! Review [10_docker_deployment.pdf](file:///d:/AI%20projects/mediassist-ai/docs/explanations/10_docker_deployment.pdf) and push `main` to `github.com/Ahmedd226/mediassist-ai` when ready.

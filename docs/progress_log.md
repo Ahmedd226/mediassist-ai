@@ -394,23 +394,22 @@
 - `1A`: Multi-target Dockerfile (`backend` + lightweight `frontend`) avoids duplicating PyTorch/CUDA into the Streamlit container.
 - `2A`: `python:3.12-slim` + PyTorch CUDA wheels + NVIDIA reservation (plus clean CPU override) keeps `.venv` Python 3.12 parity without multi-GB CUDA OS bloat.
 - `3A`: Host bind mounts (`models/`, `data/vectorstore/`, `data/processed/`) + named `hf_cache` + `.dockerignore` protect weights, patient files, and `.env` secrets.
-- `4B`: Daemon-free verification via `docker compose config` and automated `tests/test_docker_config.py` checks while Docker Desktop is stopped.
+- `4A` (Live Container Update): Switched `4B` -> `4A` after Docker Desktop (`29.10.1`) started. Fixed `requirements.txt` (`python-dotenv==1.2.3` UTF-8), added BuildKit pip cache + `gcc`/`libc6-dev` for Linux Triton CUDA JIT in `docker/Dockerfile`, switched `data/vectorstore` mount to `:rw` for ChromaDB WAL, added `_build_contextual_chat_query` in `backend/orchestrator/graph.py`, and fixed chat container ordering in `frontend/app.py`.
 - `5A`: Complete root `README.md` + `.env.example` documenting verified metrics, limitations, and dual quickstarts.
 
-**Files created/changed:**
-- `.dockerignore` & `.env.example` (new)
-- `docker/Dockerfile` & `docker/docker-compose.yml` (implemented) & `docker/docker-compose.cpu.yml` (new)
-- `README.md` (new)
-- `tests/test_docker_config.py` (new)
-- `docs/explanations/10_docker_deployment.md` & `docs/explanations/10_docker_deployment.pdf` (new)
+**Files created/changed (including live-container fixes):**
+- `requirements.txt` (`python-dotenv==1.2.3` UTF-8)
+- `backend/orchestrator/graph.py` & `tests/test_orchestrator.py` (`_build_contextual_chat_query`)
+- `frontend/app.py` (`messages_container` ordering & RAG warning surfacing)
+- `docker/Dockerfile` & `docker/docker-compose.yml` & `tests/test_docker_config.py`
+- `docs/explanations/10_docker_deployment.md` & `docs/explanations/10_docker_deployment.pdf` (8 pages)
 
-**Verification:**
-- `docker compose -f docker/docker-compose.yml config --quiet` → exit `0`; `docker compose -f docker/docker-compose.yml -f docker/docker-compose.cpu.yml config --quiet` → exit `0` (`Docker 29.6.1`, `Compose v5.3.0`).
-- `.\.venv\Scripts\python.exe -m pytest -v` → `65 passed, 1 warning in 95.09s` (`5` new M10 + `60` prior M1–M9 tests).
-- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\10_docker_deployment.md docs\explanations\10_docker_deployment.pdf` → `7 pages`, verified via `pymupdf`.
-
-**Issues/risks:**
-- Live `docker compose build` / runtime container startup was not executed because Docker Desktop daemon was stopped (`4B`); build & container healthchecks are ready to test once Docker Desktop is started.
+**Verification (Final Live Container + Full Pytest):**
+- `docker compose -f docker/docker-compose.yml up -d --build` → `docker-backend` (`10.6 GB`) and `docker-frontend` (`887 MB`) both `Up (healthy)`; cross-container DNS `http://backend:8000/health` → `200 ok NVIDIA GeForce RTX 3060 Laptop GPU`.
+- Containerized `POST /assess` (`tabular` + `cv`, `OAS2_0008_MR1`) → `predicted_cdr=0.0`, `confidence=0.9217`, Grad-CAM `63,362` bytes in `3.071 s`.
+- Containerized multi-turn `POST /chat` on RTX 3060 → `"can this be treated?"` (`rag_status=success`, `120.634 s`, 4 cited chunks) & `"what kind"` (`rag_status=success`, `126.828 s`, `history_len=4`, 4 cited chunks).
+- `.\.venv\Scripts\python.exe -m pytest -v` → `65 passed, 1 warning in 44.18s`.
+- `.\.venv\Scripts\python.exe docs\render_pdf.py docs\explanations\10_docker_deployment.md docs\explanations\10_docker_deployment.pdf` → re-rendered & verified via `pymupdf`.
 
 **PDF:** `docs/explanations/10_docker_deployment.pdf`  
-**Next module:** All planned modules (M1–M10) complete!
+**Next module:** All planned modules (M1–M10) complete & live-container verified!
